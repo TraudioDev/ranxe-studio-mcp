@@ -415,6 +415,7 @@ export function createRanxeMcpServer(options = {}) {
           const check = quoteVideo({
             modelsPayload: videoCatalog,
             model: chosenModel,
+            prompt: args.prompt,
             duration: args.duration,
             resolution: args.resolution,
             ratio: args.ratio,

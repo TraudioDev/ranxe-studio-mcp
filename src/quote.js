@@ -79,9 +79,25 @@ export function minImagesForVideo(modelSpec, resolution, duration) {
   return 0;
 }
 
+export function maxPromptCharsForVideo(modelName, imageMode = "reference") {
+  const low = String(modelName || "").trim().toLowerCase();
+  if (low.includes("happywan") || low.includes("happy-wan")) {
+    const modeLow = String(imageMode || "reference").trim().toLowerCase();
+    return modeLow === "first_frame" || modeLow === "last_frame" || modeLow === "first_last" ? 5000 : 15000;
+  }
+  if (low.includes("muse 2") || low.includes("muse-2") || low.includes("muse-video-2") || low.includes("muse2")) {
+    return 10000;
+  }
+  if (low.includes("muse")) {
+    return 4000;
+  }
+  return 20000;
+}
+
 export function quoteVideo({
   modelsPayload,
   model,
+  prompt,
   duration = 5,
   resolution = 720,
   ratio = "9:16",
@@ -125,6 +141,14 @@ export function quoteVideo({
 
   if (spec.allow_frame_mode === false && effectiveImageMode !== "reference") {
     errors.push(`Model "${spec.model}" only supports image_mode="reference".`);
+  }
+
+  if (typeof prompt === "string") {
+    const promptLen = Array.from(prompt.trim()).length;
+    const maxPrompt = maxPromptCharsForVideo(spec.model, effectiveImageMode);
+    if (promptLen > maxPrompt) {
+      errors.push(`Prompt length (${promptLen}) exceeds maximum ${maxPrompt} characters for "${spec.model}".`);
+    }
   }
 
   const resolutions = spec.resolutions || [];

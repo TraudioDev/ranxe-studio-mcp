@@ -220,4 +220,19 @@ test("quoteImage and quoteVoice compute accurate pricing and catch errors", () =
     speakerId: "nonexistent_voice",
   });
   assert.equal(badVoice.supported, false);
+
+  const musePayload = {
+    ratios: ["16:9", "9:16"],
+    models: [
+      { model: "Muse 1", resolutions: [720], durations: [60], dur_min: 10, dur_max: 60, allow_frame_mode: false, prices: { "720": { "60": 13400 } } },
+      { model: "Muse 2", resolutions: [720], durations: [30], dur_min: 5, dur_max: 60, allow_frame_mode: true, prices: { "720": { "30": 8500 } } },
+    ],
+  };
+  const muse1Over = quoteVideo({ modelsPayload: musePayload, model: "Muse 1", resolution: 720, duration: 60, ratio: "9:16", prompt: "a".repeat(4001) });
+  assert.equal(muse1Over.supported, false);
+  assert.match(muse1Over.validation_errors[0], /4000/);
+
+  const muse2Over = quoteVideo({ modelsPayload: musePayload, model: "Muse 2", resolution: 720, duration: 30, ratio: "9:16", prompt: "a".repeat(10001) });
+  assert.equal(muse2Over.supported, false);
+  assert.match(muse2Over.validation_errors[0], /10000/);
 });
