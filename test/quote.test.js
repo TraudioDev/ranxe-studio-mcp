@@ -1,0 +1,223 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { quoteImage, quoteVideo, quoteVoice } from "../src/quote.js";
+
+const mockModelsPayload = {
+  ratios: ["auto", "1:1", "16:9", "9:16"],
+  models: [
+    {
+      model: "Studio Video A",
+      resolutions: [480, 720],
+      durations: [5, 10],
+      dur_min: 4,
+      dur_max: 15,
+      max_images: 9,
+      max_videos: 2,
+      max_audios: 2,
+      max_files: 10,
+      allow_frame_mode: true,
+      video_ref_res: [720],
+      video_ref_min_price: 9000,
+      hd_res: [720],
+      combo_ratios: { "480:5": ["1:1", "16:9"] },
+      prices: {
+        "480": { "5": 3000, "10": 6000 },
+        "720": { "5": 5000, "10": 10000 },
+      },
+      hd_prices: {
+        "720": { "5": 8000, "10": 15000 },
+      },
+    },
+    {
+      model: "Kling 4.5",
+      resolutions: [480, 1080],
+      durations: [4, 5, 10],
+      dur_min: 4,
+      dur_max: 30,
+      max_images: 10,
+      max_videos: 0,
+      max_audios: 0,
+      max_files: 15,
+      allow_frame_mode: true,
+      prices: { "480": { "5": 6500 }, "1080": { "5": 13400 } },
+    },
+    {
+      model: "MiniMax H3",
+      resolutions: [480, 720, 1080, 2048],
+      durations: [5, 10, 15],
+      dur_min: 5,
+      dur_max: 15,
+      max_images: 9,
+      prices: { "480": { "5": 2500 }, "720": { "5": 4500 }, "1080": { "5": 6000 }, "2048": { "5": 8200 } },
+    },
+    {
+      model: "Seedance 2.6",
+      resolutions: [720, 1080, 2160],
+      durations: [4, 5, 10],
+      dur_min: 4,
+      dur_max: 30,
+      max_images: 30,
+      max_videos: 10,
+      max_audios: 10,
+      allow_frame_mode: true,
+      prices: { "720": { "5": 9000 }, "1080": { "5": 19600 }, "2160": { "5": 34000 } },
+    },
+  ],
+  image_models: [
+    { model: "Studio Image A", price: 500 },
+  ],
+  tts_voices: [
+    { id: "voice_01", name: "Voice 01", language: "vi" },
+  ],
+};
+
+test("quoteVideo validates limits and computes exact VND price", () => {
+  const ok = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Studio Video A",
+    duration: 5,
+    resolution: 720,
+    ratio: "9:16",
+    speed: "fast",
+    count: 3,
+  });
+  assert.equal(ok.supported, true);
+  assert.equal(ok.unit_price_vnd, 5000);
+  assert.equal(ok.total_price_vnd, 15000);
+  assert.equal(ok.expected_unit_price, 5000);
+
+  // Video reference enforces video_ref_res + video_ref_min_price
+  const badResRef = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Studio Video A",
+    duration: 5,
+    resolution: 480,
+    ratio: "16:9",
+    videoCount: 1,
+  });
+  assert.equal(badResRef.supported, false);
+
+  const okRef = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Studio Video A",
+    duration: 5,
+    resolution: 720,
+    ratio: "9:16",
+    videoCount: 1,
+  });
+  assert.equal(okRef.supported, true);
+  assert.equal(okRef.unit_price_vnd, 9000);
+
+  // Per-resolution video_ref_mins_by_res overrides video_ref_min_price
+  const okRefByRes = quoteVideo({
+    modelsPayload: {
+      ...mockModelsPayload,
+      video_ref_mins_by_res: { "Studio Video A": { "720": 7200 } },
+    },
+    model: "Studio Video A",
+    duration: 5,
+    resolution: 720,
+    ratio: "9:16",
+    videoCount: 1,
+  });
+  assert.equal(okRefByRes.supported, true);
+  assert.equal(okRefByRes.unit_price_vnd, 7200);
+
+  // Combo ratio validation
+  const badComboRatio = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Studio Video A",
+    duration: 5,
+    resolution: 480,
+    ratio: "9:16",
+  });
+  assert.equal(badComboRatio.supported, false);
+
+  // 2K (2048p) and 4K (2160p) support
+  const ok2k = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "MiniMax H3",
+    duration: 5,
+    resolution: 2048,
+    ratio: "16:9",
+  });
+  assert.equal(ok2k.supported, true);
+  assert.equal(ok2k.unit_price_vnd, 8200);
+
+  // 4K (2160p) support
+  const ok4k = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Seedance 2.6",
+    duration: 5,
+    resolution: 2160,
+    ratio: "16:9",
+  });
+  assert.equal(ok4k.supported, true);
+  assert.equal(ok4k.unit_price_vnd, 34000);
+
+  // Kling 4.5 special frame-only rules
+  const k45Two = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Kling 4.5",
+    duration: 5,
+    resolution: 480,
+    ratio: "9:16",
+    imageCount: 2,
+  });
+  assert.equal(k45Two.supported, true);
+  assert.equal(k45Two.image_mode, "first_last");
+
+  const k45Three = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Kling 4.5",
+    duration: 5,
+    resolution: 480,
+    ratio: "9:16",
+    imageCount: 3,
+  });
+  assert.equal(k45Three.supported, false);
+
+  // First-last requires 2 images
+  const badFrames = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Studio Video A",
+    duration: 5,
+    resolution: 720,
+    ratio: "9:16",
+    imageMode: "first_last",
+    imageCount: 1,
+  });
+  assert.equal(badFrames.supported, false);
+});
+
+test("quoteImage and quoteVoice compute accurate pricing and catch errors", () => {
+  const imgOk = quoteImage({
+    modelsPayload: mockModelsPayload,
+    model: "Studio Image A",
+    n: 4,
+    ratio: "1:1",
+  });
+  assert.equal(imgOk.supported, true);
+  assert.equal(imgOk.total_price_vnd, 2000);
+
+  const voiceOk = quoteVoice({
+    modelsPayload: mockModelsPayload,
+    pricesPayload: {
+      tts_prices: { per_chars: 100, price_per_block: 400, min_per_job: 200, max_chars: 50000, discount_pct: 10 },
+    },
+    text: "a".repeat(250),
+    speakerId: "voice_01",
+  });
+  assert.equal(voiceOk.supported, true);
+  assert.equal(voiceOk.chars, 250);
+  // 3 blocks * 400 = 1200 -> 10% off = 1080 (rounded to nearest 10)
+  assert.equal(voiceOk.total_price_vnd, 1080);
+
+  const badVoice = quoteVoice({
+    modelsPayload: mockModelsPayload,
+    pricesPayload: {},
+    text: "hello",
+    speakerId: "nonexistent_voice",
+  });
+  assert.equal(badVoice.supported, false);
+});

@@ -1,0 +1,7 @@
+[mcp_servers.ranxe-studio]
+command = "npx"
+args = ["-y", "github:TraudioDev/ranxe-studio-mcp"]
+
+[mcp_servers.ranxe-studio.env]
+RANXE_API_KEY = "sk-your-ranxe-api-key"
+RANXE_BASE_URL = "https://app.ranxe.com"
