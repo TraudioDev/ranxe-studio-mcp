@@ -235,4 +235,27 @@ test("quoteImage and quoteVoice compute accurate pricing and catch errors", () =
   const muse2Over = quoteVideo({ modelsPayload: musePayload, model: "Muse 2", resolution: 720, duration: 30, ratio: "9:16", prompt: "a".repeat(10001) });
   assert.equal(muse2Over.supported, false);
   assert.match(muse2Over.validation_errors[0], /10000/);
+
+  const seedancePayload = {
+    ratios: ["16:9", "9:16"],
+    models: [
+      { model: "Seedance 2.0 Mini", resolutions: [720], durations: [5], allow_frame_mode: false, prices: { "720": { "5": 2000 } } },
+      { model: "Seedance 2.5", resolutions: [720], durations: [5], allow_frame_mode: false, prices: { "720": { "5": 3000 } } },
+      { model: "Seedance 2.5 Flash", resolutions: [720], durations: [5], allow_frame_mode: false, prices: { "720": { "5": 2500 } } },
+      { model: "Seedance 2.0 Fast", resolutions: [720], durations: [5], allow_frame_mode: false, prices: { "720": { "5": 2500 } } },
+    ],
+  };
+  const miniOver = quoteVideo({ modelsPayload: seedancePayload, model: "Seedance 2.0 Mini", resolution: 720, duration: 5, ratio: "9:16", prompt: "a".repeat(5001) });
+  assert.equal(miniOver.supported, false);
+  assert.match(miniOver.validation_errors[0], /5000/);
+
+  const s25Over = quoteVideo({ modelsPayload: seedancePayload, model: "Seedance 2.5", resolution: 720, duration: 5, ratio: "9:16", prompt: "a".repeat(15001) });
+  assert.equal(s25Over.supported, false);
+  assert.match(s25Over.validation_errors[0], /15000/);
+
+  const s25FlashOk = quoteVideo({ modelsPayload: seedancePayload, model: "Seedance 2.5 Flash", resolution: 720, duration: 5, ratio: "9:16", prompt: "a".repeat(16000) });
+  assert.equal(s25FlashOk.supported, true);
+
+  const s20FastOk = quoteVideo({ modelsPayload: seedancePayload, model: "Seedance 2.0 Fast", resolution: 720, duration: 5, ratio: "9:16", prompt: "a".repeat(12938) });
+  assert.equal(s20FastOk.supported, true);
 });

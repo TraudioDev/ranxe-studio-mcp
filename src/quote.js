@@ -85,6 +85,12 @@ export function maxPromptCharsForVideo(modelName, imageMode = "reference") {
     const modeLow = String(imageMode || "reference").trim().toLowerCase();
     return modeLow === "first_frame" || modeLow === "last_frame" || modeLow === "first_last" ? 5000 : 15000;
   }
+  if (low.includes("seedance 2.0 mini") || low.includes("seedance-2.0-mini") || low.includes("seedance2.0mini")) {
+    return 5000;
+  }
+  if ((low.includes("seedance 2.5") || low.includes("seedance-2.5") || low.includes("seedance2.5")) && !low.includes("flash")) {
+    return 15000;
+  }
   if (low.includes("muse 2") || low.includes("muse-2") || low.includes("muse-video-2") || low.includes("muse2")) {
     return 10000;
   }

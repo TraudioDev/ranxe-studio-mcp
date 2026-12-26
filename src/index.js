@@ -6,14 +6,14 @@ import { createRanxeMcpServer } from "./server.js";
 const args = process.argv.slice(2);
 
 if (args.includes("--version") || args.includes("-v")) {
-  process.stdout.write("ranxe-studio-mcp 1.0.4\n");
+  process.stdout.write("ranxe-studio-mcp 1.0.5\n");
   process.exit(0);
 }
 
 if (args.includes("--help") || args.includes("-h")) {
   process.stdout.write(
     [
-      "ranxe-studio-mcp v1.0.4 — MCP Server for Ranxe Studio",
+      "ranxe-studio-mcp v1.0.5 — MCP Server for Ranxe Studio",
       "",
       "Environment variables:",
       "  RANXE_API_KEY     Your Ranxe Studio API key (create at https://app.ranxe.com/api)",
