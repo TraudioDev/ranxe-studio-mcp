@@ -48,7 +48,7 @@ export function createRanxeMcpServer(options = {}) {
   const client = options.client || new RanxeClient(options);
   const server = new McpServer({
     name: "ranxe-studio",
-    version: "1.0.5",
+    version: "1.0.6",
   });
 
   // 1. Account & concurrency status
@@ -316,6 +316,9 @@ export function createRanxeMcpServer(options = {}) {
               if (liveQuote.first_frame_reason) quote.first_frame_reason = liveQuote.first_frame_reason;
               if (typeof liveQuote.max_prompt_chars === "number" && liveQuote.max_prompt_chars > 0) {
                 quote.max_prompt_chars = liveQuote.max_prompt_chars;
+              }
+              if (typeof liveQuote.max_prompt_bytes === "number" && liveQuote.max_prompt_bytes > 0) {
+                quote.max_prompt_bytes = liveQuote.max_prompt_bytes;
               }
               if (!liveQuote.supported && quote.validation_errors.length === 0) {
                 quote.validation_errors.push(
