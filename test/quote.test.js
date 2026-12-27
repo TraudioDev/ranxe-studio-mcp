@@ -32,14 +32,27 @@ const mockModelsPayload = {
       model: "Kling 4.5",
       resolutions: [480, 1080],
       durations: [4, 5, 10],
-      dur_min: 4,
-      dur_max: 30,
-      max_images: 10,
+      dur_min: 3,
+      dur_max: 45,
+      max_images: 9,
       max_videos: 0,
       max_audios: 0,
-      max_files: 15,
+      max_files: 9,
       allow_frame_mode: true,
       prices: { "480": { "5": 6500 }, "1080": { "5": 13400 } },
+    },
+    {
+      model: "Kling 4.5 Preview",
+      resolutions: [480, 1080],
+      durations: [4, 5, 10],
+      dur_min: 3,
+      dur_max: 45,
+      max_images: 2,
+      max_videos: 0,
+      max_audios: 0,
+      max_files: 2,
+      allow_frame_mode: true,
+      prices: { "480": { "5": 7500 }, "1080": { "5": 15000 } },
     },
     {
       model: "MiniMax H3",
@@ -155,8 +168,8 @@ test("quoteVideo validates limits and computes exact VND price", () => {
   assert.equal(ok4k.supported, true);
   assert.equal(ok4k.unit_price_vnd, 34000);
 
-  // Kling 4.5 special frame-only rules
-  const k45Two = quoteVideo({
+  // Kling 4.5 supports standard multi-image reference up to 9 images without forcing first_last
+  const k45TwoRef = quoteVideo({
     modelsPayload: mockModelsPayload,
     model: "Kling 4.5",
     duration: 5,
@@ -164,18 +177,41 @@ test("quoteVideo validates limits and computes exact VND price", () => {
     ratio: "9:16",
     imageCount: 2,
   });
-  assert.equal(k45Two.supported, true);
-  assert.equal(k45Two.image_mode, "first_last");
+  assert.equal(k45TwoRef.supported, true);
+  assert.equal(k45TwoRef.image_mode, "reference");
 
-  const k45Three = quoteVideo({
+  const k45NineRef = quoteVideo({
     modelsPayload: mockModelsPayload,
     model: "Kling 4.5",
     duration: 5,
     resolution: 480,
     ratio: "9:16",
+    imageCount: 9,
+  });
+  assert.equal(k45NineRef.supported, true);
+  assert.equal(k45NineRef.image_mode, "reference");
+
+  // Kling 4.5 Preview enforces frame-only rules (max 2 frames)
+  const k45PrevTwo = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Kling 4.5 Preview",
+    duration: 5,
+    resolution: 480,
+    ratio: "9:16",
+    imageCount: 2,
+  });
+  assert.equal(k45PrevTwo.supported, true);
+  assert.equal(k45PrevTwo.image_mode, "first_last");
+
+  const k45PrevThree = quoteVideo({
+    modelsPayload: mockModelsPayload,
+    model: "Kling 4.5 Preview",
+    duration: 5,
+    resolution: 480,
+    ratio: "9:16",
     imageCount: 3,
   });
-  assert.equal(k45Three.supported, false);
+  assert.equal(k45PrevThree.supported, false);
 
   // First-last requires 2 images
   const badFrames = quoteVideo({

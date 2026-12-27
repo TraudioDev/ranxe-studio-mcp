@@ -134,7 +134,7 @@ export function quoteVideo({
   }
 
   let effectiveImageMode = imageMode || "reference";
-  if (spec.model.toLowerCase() === "kling 4.5") {
+  if (spec.model.toLowerCase() === "kling 4.5 preview") {
     if (videoCount > 0 || audioCount > 0) {
       errors.push(`"${spec.model}" only supports start/end frame images (no reference videos or audios).`);
     }
