@@ -48,7 +48,7 @@ export function createRanxeMcpServer(options = {}) {
   const client = options.client || new RanxeClient(options);
   const server = new McpServer({
     name: "ranxe-studio",
-    version: "1.0.6",
+    version: "1.0.7",
   });
 
   // 1. Account & concurrency status
@@ -82,6 +82,9 @@ export function createRanxeMcpServer(options = {}) {
           max_items_per_batch: me.max_items_per_call,
           sandbox: Boolean(me.sandbox),
         };
+        if (me.off_peak_available) {
+          out.off_peak_available = true;
+        }
         if (include_health) {
           out.health = await client.getHealth();
         }
@@ -244,6 +247,7 @@ export function createRanxeMcpServer(options = {}) {
         video_count: z.number().int().min(0).optional().default(0).describe("Number of reference videos."),
         audio_count: z.number().int().min(0).optional().default(0).describe("Number of reference audios."),
         count: z.number().int().min(1).max(100).optional().default(1).describe("Number of video items (batch size)."),
+        off_peak: z.boolean().optional().default(false).describe("Optional lower-price / longer-wait execution mode when off_peak_available=true on ranxe_account_status."),
         n: z.number().int().min(1).max(4).optional().default(1).describe("Number of images per image job (1-4)."),
         text: z.string().optional().describe("Voice text to estimate character count & cost."),
         char_count: z.number().int().min(1).optional().describe("Explicit character count for voice quote."),
@@ -287,8 +291,10 @@ export function createRanxeMcpServer(options = {}) {
             count: args.count,
           });
           if (client.apiKey && quote.validation_errors.length === 0) {
-            const liveQuote = await client
-              .quoteVideoServer({
+            let liveQuote = null;
+            let liveQuoteErr = null;
+            try {
+              const quotePayload = {
                 model: quote.model,
                 resolution: args.resolution,
                 duration: args.duration,
@@ -299,11 +305,23 @@ export function createRanxeMcpServer(options = {}) {
                 image_count: args.image_count,
                 video_count: args.video_count,
                 audio_count: args.audio_count,
-              })
-              .catch(() => null);
+              };
+              if (args.off_peak) {
+                quotePayload.off_peak = true;
+              }
+              liveQuote = await client.quoteVideoServer(quotePayload);
+            } catch (qErr) {
+              if (args.off_peak && qErr instanceof RanxeApiError && (qErr.status === 403 || qErr.status === 409)) {
+                liveQuoteErr = qErr;
+              }
+            }
+            if (liveQuoteErr) {
+              return errorResult(liveQuoteErr, client);
+            }
             if (liveQuote && typeof liveQuote.supported === "boolean") {
               const qty = Math.max(1, Number(args.count) || 1);
               quote.supported = liveQuote.supported;
+              if (liveQuote.off_peak) quote.off_peak = true;
               quote.unit_price_vnd = Number(liveQuote.unit_price || 0);
               quote.total_price_vnd = quote.unit_price_vnd * qty;
               quote.expected_unit_price = liveQuote.supported && quote.unit_price_vnd > 0 ? quote.unit_price_vnd : null;
@@ -393,6 +411,7 @@ export function createRanxeMcpServer(options = {}) {
         audios: z.array(z.string()).max(10).optional().default([]).describe("Reference audio: public http(s) URLs, data URIs, or local file paths."),
         client_ref: z.string().optional().describe("Idempotency key to prevent duplicate charges on retries."),
         expected_unit_price: z.number().int().positive().optional().describe("Optional VND price lock; rejects if server price changed."),
+        off_peak: z.boolean().optional().default(false).describe("Optional lower-price / longer-wait execution mode when off_peak_available=true on ranxe_account_status."),
         validate_before_send: z.boolean().optional().default(true).describe("Validate parameters against live catalog before submitting."),
         wait_for_completion: z.boolean().optional().default(false).describe("Poll until completed/failed/cancelled."),
         timeout_seconds: z.number().int().min(10).max(900).optional().default(300).describe("Max seconds to wait if wait_for_completion=true."),
@@ -462,6 +481,9 @@ export function createRanxeMcpServer(options = {}) {
         if (args.expected_unit_price !== undefined) {
           payload.expected_unit_price = args.expected_unit_price;
         }
+        if (args.off_peak) {
+          payload.off_peak = true;
+        }
 
         const created = await client.createVideo(payload);
         if (!args.wait_for_completion) {
@@ -521,12 +543,14 @@ export function createRanxeMcpServer(options = {}) {
               audios: z.array(z.string()).max(10).optional(),
               client_ref: z.string().optional(),
               expected_unit_price: z.number().int().positive().optional(),
+              off_peak: z.boolean().optional(),
             })
           )
           .min(1)
           .max(100)
           .describe("List of 1-100 video job definitions."),
         default_model: z.string().optional().describe("Fallback model for items omitting model."),
+        off_peak: z.boolean().optional().default(false).describe("Optional lower-price / longer-wait mode default for batch items (when off_peak_available=true on ranxe_account_status)."),
         auto_client_ref_prefix: z.string().optional().describe("Auto-assign client_ref like '<prefix>-001' when omitted."),
         max_total_cost_vnd: z.number().int().positive().optional().describe("Safety budget cap: abort before submitting if estimated total exceeds this VND amount."),
         wait_for_completion: z.boolean().optional().default(false).describe("Optional: wait for all submitted jobs to finish."),
@@ -535,7 +559,7 @@ export function createRanxeMcpServer(options = {}) {
       },
       annotations: { idempotentHint: false },
     },
-    async ({ items, default_model, auto_client_ref_prefix, max_total_cost_vnd, wait_for_completion, timeout_seconds, save_to }) => {
+    async ({ items, default_model, off_peak, auto_client_ref_prefix, max_total_cost_vnd, wait_for_completion, timeout_seconds, save_to }) => {
       try {
         const [modelsData, pricesData] = await Promise.all([
           client.getModels(),
@@ -553,9 +577,11 @@ export function createRanxeMcpServer(options = {}) {
         const prefix = auto_client_ref_prefix || `batch-${Date.now().toString(36)}`;
 
         let estimatedTotal = 0;
+        const offPeakQuoteCache = new Map();
         const prepared = [];
         for (let i = 0; i < items.length; i++) {
           const raw = items[i];
+          const useOffPeak = raw.off_peak !== undefined ? Boolean(raw.off_peak) : Boolean(off_peak);
           const item = {
             duration: 5,
             resolution: 720,
@@ -567,6 +593,11 @@ export function createRanxeMcpServer(options = {}) {
             model: raw.model || fallbackModel,
             client_ref: raw.client_ref || `${prefix}-${String(i + 1).padStart(3, "0")}`,
           };
+          if (useOffPeak) {
+            item.off_peak = true;
+          } else {
+            delete item.off_peak;
+          }
           const check = quoteVideo({
             modelsPayload: videoCatalog,
             model: item.model,
@@ -592,7 +623,50 @@ export function createRanxeMcpServer(options = {}) {
             );
           }
           item.image_mode = check.image_mode || item.image_mode;
-          estimatedTotal += check.unit_price_vnd;
+          let itemPrice = check.unit_price_vnd;
+          if (useOffPeak && client.apiKey) {
+            const cacheKey = JSON.stringify([
+              item.model,
+              item.resolution,
+              item.duration,
+              item.ratio,
+              item.speed,
+              Boolean(item.audio),
+              item.image_mode,
+              item.images?.length || 0,
+              item.videos?.length || 0,
+              item.audios?.length || 0,
+            ]);
+            if (!offPeakQuoteCache.has(cacheKey)) {
+              const live = await client.quoteVideoServer({
+                model: item.model,
+                resolution: item.resolution,
+                duration: item.duration,
+                ratio: item.ratio,
+                speed: item.speed,
+                audio: Boolean(item.audio),
+                image_mode: item.image_mode,
+                image_count: item.images?.length || 0,
+                video_count: item.videos?.length || 0,
+                audio_count: item.audios?.length || 0,
+                off_peak: true,
+              });
+              offPeakQuoteCache.set(cacheKey, live);
+            }
+            const live = offPeakQuoteCache.get(cacheKey);
+            if (!live?.supported) {
+              return jsonResult(
+                {
+                  error: "batch_validation_failed",
+                  item_index: i,
+                  message: `Item #${i}: ${live?.first_frame_reason || "Configuration is currently unsupported in off-peak mode."}`,
+                },
+                true
+              );
+            }
+            itemPrice = Number(live.unit_price || itemPrice);
+          }
+          estimatedTotal += itemPrice;
           prepared.push(item);
         }
 

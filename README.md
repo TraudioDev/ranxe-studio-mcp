@@ -8,7 +8,7 @@ Official **Model Context Protocol (MCP)** server for **[Ranxe Studio](https://ap
 
 - **Video Generation & Batch Control**
   - Single video (`ranxe_create_video`) and batch submission up to 100 items (`ranxe_create_video_batch`, with optional `wait_for_completion` & `save_to` auto-download).
-  - Supports up to 4K (`2160p`) output (model-dependent), reference images (up to 50 on supported models), videos, audios (accepts `https://` URLs, `data:` URIs, **and local file paths**), plus `first_frame` / `first_last` frame modes.
+  - Supports up to 4K (`2160p`) output (model-dependent), reference images (up to 50 on supported models), videos, audios (accepts `https://` URLs, `data:` URIs, **and local file paths**), plus `first_frame` / `first_last` frame modes and optional `off_peak` lower-price / longer-wait mode when enabled on your account.
   - Idempotency via `client_ref`, price locking via `expected_unit_price`, batch `max_total_cost_vnd` safety caps, status polling, and queued job cancellation with automatic wallet refund (`ranxe_cancel_video`).
 - **Image Generation & Editing**
   - Generate 1–4 images per call (`ranxe_create_image`) with optional local or URL reference images, wait for completion, and save directly to disk.
@@ -107,7 +107,7 @@ Add to `mcp_config.json` (e.g. `~/.gemini/antigravity/mcp_config.json`):
 
 | Tool | Purpose |
 | --- | --- |
-| `ranxe_account_status` | Check wallet balance (VND), active orders, available concurrency slots, and sandbox flag. |
+| `ranxe_account_status` | Check wallet balance (VND), active orders, available concurrency slots, `off_peak_available`, and sandbox flag. |
 | `ranxe_list_models` | List & filter available video models, image models, and AI voices with constraints and VND pricing. |
 | `ranxe_quote_cost` | Validate parameters (including 4K & model-specific frame rules) and calculate exact VND cost + affordability before submitting. |
 | `ranxe_create_video` | Create 1 AI video (supports local ref files up to 50 images, idempotency, price lock, optional wait & MP4 download). |

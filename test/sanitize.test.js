@@ -19,6 +19,16 @@ test("stripSensitiveFields removes provider and upstream model metadata recursiv
     selected_group_name: "Alpha Route",
     selected_provider: "internal-vendor-b",
     selected_model: "raw-vendor-model",
+    off_peak_discount_pct: 12,
+    off_peak_max_attempts: 7,
+    normal_unit_price: 9000,
+    inherit_agency: true,
+    excluded_models: ["vendor-x|raw-m"],
+    min_margin_pct: 18,
+    fallback_max_loss_pct: 10,
+    loss_guard_enabled: true,
+    agency_id: "ag_internal_1",
+    agency_member_id: "agm_1",
     nested: [
       {
         id: "v_1",
@@ -58,6 +68,16 @@ test("stripSensitiveFields removes provider and upstream model metadata recursiv
     "selected_model",
     "Alpha Route",
     "internal-vendor-b",
+    "off_peak_discount_pct",
+    "off_peak_max_attempts",
+    "normal_unit_price",
+    "inherit_agency",
+    "excluded_models",
+    "min_margin_pct",
+    "fallback_max_loss_pct",
+    "loss_guard_enabled",
+    "agency_id",
+    "agency_member_id",
   ]) {
     assert.equal(serialized.includes(forbidden), false, `should strip ${forbidden}`);
   }

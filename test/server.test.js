@@ -74,6 +74,7 @@ function createMockFetch() {
         max_concurrent_orders: 20,
         max_items_per_call: 100,
         sandbox: false,
+        off_peak_available: true,
       });
     }
     if (p === "/v1/prices") {
@@ -112,6 +113,7 @@ function createMockFetch() {
         status: "completed",
         model: body.model,
         price: 5000,
+        off_peak: Boolean(body.off_peak),
         file: "/media/ord_test_1.mp4",
         upstream_provider: "secret-vendor",
         upstream_model: "secret-raw-model",
@@ -121,6 +123,7 @@ function createMockFetch() {
         status: "queued",
         model: body.model,
         price: 5000,
+        off_peak: Boolean(body.off_peak),
         balance: state.balance,
       });
     }
@@ -209,6 +212,22 @@ function createMockFetch() {
       return Response.json(state.videoJobs[id]);
     }
     if (p === "/v1/videos/quote" && method === "POST") {
+      if (body?.off_peak) {
+        return Response.json({
+          supported: true,
+          off_peak: true,
+          unit_price: 4000,
+          base_price: 5000,
+          discount_pct: 10,
+          pricing_version: 99,
+          supports_first_frame: true,
+          price_formula: "should_be_stripped",
+          selected_group_name: "should_be_stripped_group",
+          off_peak_discount_pct: 20,
+          off_peak_max_attempts: 9,
+          normal_unit_price: 4500,
+        });
+      }
       return Response.json({
         supported: true,
         unit_price: 4500,
@@ -272,6 +291,7 @@ test("MCP server exposes all tools, enforces confidentiality, quotes, generates,
     assert.equal(acct.account_type, "agency");
     assert.equal(acct.balance_vnd, 100000);
     assert.equal(acct.available_slots, 19);
+    assert.equal(acct.off_peak_available, true);
     assert.equal(acct.health.ok, true);
 
     // 2. List models must never expose provider/modelId/edgeVoiceName/refName
@@ -323,6 +343,27 @@ test("MCP server exposes all tools, enforces confidentiality, quotes, generates,
     assert.equal(vidQuote.discount_pct, 10);
     assert.equal(vidQuote.supports_first_frame, true);
     assert.equal(vidQuoteRaw.includes("should_be_stripped"), false);
+
+    // 2.6b Off-peak quote supports off_peak flag while stripping internal pricing metadata
+    const opQuoteRes = await mcpClient.callTool({
+      name: "ranxe_quote_cost",
+      arguments: {
+        kind: "video",
+        model: "Studio Video A",
+        duration: 5,
+        resolution: 720,
+        ratio: "9:16",
+        off_peak: true,
+      },
+    });
+    const opQuoteRaw = opQuoteRes.content[0].text;
+    const opQuote = JSON.parse(opQuoteRaw);
+    assert.equal(opQuote.supported, true);
+    assert.equal(opQuote.off_peak, true);
+    assert.equal(opQuote.unit_price_vnd, 4000);
+    for (const secretKey of ["off_peak_discount_pct", "off_peak_max_attempts", "normal_unit_price", "price_formula"]) {
+      assert.equal(opQuoteRaw.includes(secretKey), false, `should strip ${secretKey}`);
+    }
 
     // 2.7 Batch video wait_for_completion + save_to downloads all MP4s
     const batchWaitRes = await mcpClient.callTool({
