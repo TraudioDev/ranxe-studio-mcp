@@ -1,19 +1,24 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { sanitizeErrorMessage } from "./sanitize.js";
 import { createRanxeMcpServer } from "./server.js";
 
+const require = createRequire(import.meta.url);
+const pkg = require("../package.json");
+const VERSION = String(pkg.version || "1.0.7");
+
 const args = process.argv.slice(2);
 
 if (args.includes("--version") || args.includes("-v")) {
-  process.stdout.write("ranxe-studio-mcp 1.0.6\n");
+  process.stdout.write(`ranxe-studio-mcp ${VERSION}\n`);
   process.exit(0);
 }
 
 if (args.includes("--help") || args.includes("-h")) {
   process.stdout.write(
     [
-      "ranxe-studio-mcp v1.0.6 — MCP Server for Ranxe Studio",
+      `ranxe-studio-mcp v${VERSION} — MCP Server for Ranxe Studio`,
       "",
       "Environment variables:",
       "  RANXE_API_KEY     Your Ranxe Studio API key (create at https://app.ranxe.com/api)",
