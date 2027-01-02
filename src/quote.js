@@ -42,6 +42,7 @@ export function summarizeVideoModel(m) {
     allow_frame_mode: Boolean(m.allow_frame_mode),
     max_images: m.max_images ?? 0,
     max_videos: m.max_videos ?? 0,
+    min_audios: m.min_audios ?? 0,
     max_audios: m.max_audios ?? 0,
     max_files: m.max_files ?? 0,
     video_sec_max: m.video_sec_max ?? 0,
@@ -96,6 +97,9 @@ export function maxPromptCharsForVideo(modelName, imageMode = "reference") {
   }
   if (low.includes("muse")) {
     return 4000;
+  }
+  if (low.includes("minimax h3 lipsync")) {
+    return 8000;
   }
   return 20000;
 }
@@ -176,6 +180,10 @@ export function quoteVideo({
   const minImgs = minImagesForVideo(spec, resolution, duration);
   if (imageCount < minImgs) {
     errors.push(`"${spec.model}" at ${resolution}p requires at least ${minImgs} reference image(s).`);
+  }
+  const minAuds = Number(spec.min_audios || 0);
+  if (minAuds > 0 && audioCount < minAuds) {
+    errors.push(`"${spec.model}" requires at least ${minAuds} reference audio file(s).`);
   }
   if (effectiveImageMode === "first_frame" && imageCount !== 1) {
     errors.push(`image_mode="first_frame" requires exactly 1 image (got ${imageCount}).`);

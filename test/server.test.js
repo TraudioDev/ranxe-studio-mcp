@@ -75,6 +75,7 @@ function createMockFetch() {
         max_items_per_call: 100,
         sandbox: false,
         off_peak_available: true,
+        off_peak_models: [{ model: "Studio Video A", resolutions: [720] }],
       });
     }
     if (p === "/v1/prices") {
@@ -292,6 +293,7 @@ test("MCP server exposes all tools, enforces confidentiality, quotes, generates,
     assert.equal(acct.balance_vnd, 100000);
     assert.equal(acct.available_slots, 19);
     assert.equal(acct.off_peak_available, true);
+    assert.deepEqual(acct.off_peak_models, [{ model: "Studio Video A", resolutions: [720] }]);
     assert.equal(acct.health.ok, true);
 
     // 2. List models must never expose provider/modelId/edgeVoiceName/refName

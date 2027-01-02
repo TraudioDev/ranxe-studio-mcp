@@ -294,4 +294,32 @@ test("quoteImage and quoteVoice compute accurate pricing and catch errors", () =
 
   const s20FastOk = quoteVideo({ modelsPayload: seedancePayload, model: "Seedance 2.0 Fast", resolution: 720, duration: 5, ratio: "9:16", prompt: "a".repeat(12938) });
   assert.equal(s20FastOk.supported, true);
+
+  const lipPayload = {
+    ratios: ["auto", "16:9", "9:16"],
+    models: [
+      {
+        model: "MiniMax H3 LipSync",
+        resolutions: [720, 1080],
+        durations: [5, 10, 15, 30, 45, 60],
+        dur_min: 2,
+        dur_max: 60,
+        max_images: 1,
+        max_videos: 0,
+        min_audios: 1,
+        max_audios: 1,
+        audio_sec_max: 60,
+        allow_frame_mode: false,
+        combo_min_images: { "720": 1, "1080": 1 },
+        prices: { "720": { "60": 1300 }, "1080": { "30": 1300 } },
+      },
+    ],
+  };
+  const lipMissingAud = quoteVideo({ modelsPayload: lipPayload, model: "MiniMax H3 LipSync", resolution: 720, duration: 60, ratio: "9:16", imageCount: 1, audioCount: 0 });
+  assert.equal(lipMissingAud.supported, false);
+  const lipOk720 = quoteVideo({ modelsPayload: lipPayload, model: "MiniMax H3 LipSync", resolution: 720, duration: 60, ratio: "9:16", imageCount: 1, audioCount: 1 });
+  assert.equal(lipOk720.supported, true);
+  assert.equal(lipOk720.unit_price_vnd, 1300);
+  const lipBad1080 = quoteVideo({ modelsPayload: lipPayload, model: "MiniMax H3 LipSync", resolution: 1080, duration: 60, ratio: "9:16", imageCount: 1, audioCount: 1 });
+  assert.equal(lipBad1080.supported, false);
 });

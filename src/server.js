@@ -84,6 +84,9 @@ export function createRanxeMcpServer(options = {}) {
         };
         if (me.off_peak_available) {
           out.off_peak_available = true;
+          if (Array.isArray(me.off_peak_models)) {
+            out.off_peak_models = me.off_peak_models;
+          }
         }
         if (include_health) {
           out.health = await client.getHealth();
